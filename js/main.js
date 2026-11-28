@@ -226,7 +226,8 @@ async function fetchHybridYahooQuotes(symbolsArray) {
 
     for (let p of proxies) {
         try {
-            const res = await fetch(p(`https://query1.finance.yahoo.com/v7/finance/quote?symbols=${symbolsArray.join(',')}`));
+            const encodedSymbols = symbolsArray.map(encodeURIComponent).join(',');
+            const res = await fetch(p(`https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodedSymbols}`));
             if (!res.ok) continue;
             const data = await res.json();
             data.quoteResponse.result.forEach(i => {
@@ -246,7 +247,7 @@ async function fetchHybridYahooQuotes(symbolsArray) {
         await Promise.all(missing.map(async sym => {
             for (let p of proxies) {
                 try {
-                    const res = await fetch(p(`https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=1d`));
+                    const res = await fetch(p(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?interval=1d&range=1d`));
                     if (!res.ok) continue;
                     const meta = (await res.json()).chart.result[0].meta;
                     if (meta.regularMarketPrice) {
@@ -669,7 +670,8 @@ const getChartOpt = (monthBoundaryIndices = new Set()) => ({
                     tooltipModel.dataPoints.forEach(function (dp, i) {
                         const colors = tooltipModel.labelColors[i];
                         const borderColor = colors.borderColor;
-                        const val = Math.round(dp.parsed.y).toLocaleString();
+                        const rawVal = dp.dataset.rawData ? dp.dataset.rawData[dp.dataIndex] : dp.parsed.y;
+                        const val = Math.round(rawVal ?? dp.parsed.y).toLocaleString();
                         const label = dp.dataset.label;
 
                         innerHtml += `
@@ -739,6 +741,24 @@ const getChartOpt = (monthBoundaryIndices = new Set()) => ({
     }
 });
 
+// 輕度零相位平滑濾波（首尾端點鎖定原值，柔化每日鋸齒且不更動原始紀錄）
+function smoothSeries(values, passes = 2) {
+    if (!Array.isArray(values) || values.length <= 2) return values;
+    let cur = values.slice();
+    for (let p = 0; p < passes; p++) {
+        const next = cur.slice();
+        for (let i = 1; i < cur.length - 1; i++) {
+            const prev = cur[i - 1], mid = cur[i], after = cur[i + 1];
+            if (typeof prev === 'number' && typeof mid === 'number' && typeof after === 'number'
+                && Number.isFinite(prev) && Number.isFinite(mid) && Number.isFinite(after)) {
+                next[i] = prev * 0.25 + mid * 0.5 + after * 0.25;
+            }
+        }
+        cur = next;
+    }
+    return cur;
+}
+
 function drawLineChart(chartInstance, ctxId, labels, datasetsConfig) {
     if (chartInstance) chartInstance.destroy();
     const ctx = $(ctxId);
@@ -782,7 +802,8 @@ function drawLineChart(chartInstance, ctxId, labels, datasetsConfig) {
 
     const chartDatasets = datasetsConfig.map(ds => ({
         label: ds.label,
-        data: ds.data,
+        data: smoothSeries(ds.data, 2),
+        rawData: ds.data,
         borderColor: ds.color,
         backgroundColor: ds.bg,
         borderWidth: ds.isBenchmark ? 1.5 : 2,
@@ -790,7 +811,7 @@ function drawLineChart(chartInstance, ctxId, labels, datasetsConfig) {
         pointBorderColor: ds.color,
         pointRadius: 0,
         fill: ds.bg !== 'transparent',
-        tension: 0,
+        tension: 0.45,
         yAxisID: ds.yAxisID || 'y'
     }));
 
@@ -1486,12 +1507,45 @@ async function saveHoldings() {
     }
 }
 
+// 抓取 Yahoo 奇摩股市期貨報價（例如台指期近一 WTX&）
+async function fetchYahooTwFutureQuote(symbol) {
+    try {
+        const apiUrl = `https://tw.stock.yahoo.com/_td-stock/api/resource/StockServices.stockList;symbols=${encodeURIComponent(symbol)}`;
+        const res = await fetch(`${WORKER_URL}${encodeURIComponent(apiUrl)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+        const list = await res.json();
+        const item = Array.isArray(list) ? (list.find(i => i.symbol === symbol) || list[0]) : null;
+        if (!item) return null;
+
+        const price = parseFloat(item.price?.raw ?? item.price?.sort);
+        const prevClose = parseFloat(item.regularMarketPreviousClose?.raw ?? item.regularMarketPreviousClose?.sort);
+        if (isNaN(price) || isNaN(prevClose) || prevClose === 0) return null;
+
+        const rawTime = item.regularMarketTime ? Date.parse(item.regularMarketTime) : Date.now();
+        const status = String(item.marketStatus || '').toLowerCase();
+        let state = 'CLOSED';
+        if (status === 'open' || status === 'trading' || status === 'regular') state = 'REGULAR';
+        else if (status === 'pre') state = 'PRE';
+        else if (status === 'post') state = 'POST';
+
+        return {
+            price,
+            prevClose,
+            time: isNaN(rawTime) ? Date.now() : rawTime,
+            state
+        };
+    } catch (e) {
+        console.error(`抓取 Yahoo 奇摩股市期貨報價失敗 (${symbol}):`, e);
+        return null;
+    }
+}
+
 // 🌟 7. 【資訊】全球監控與三大法人籌碼
 async function renderInfoView() {
-    const symbols = {
+    const yahooSymbols = {
         'twii': '^TWII',
         'gspc': '^GSPC',
-        'txf': 'EWT',
         'twdx': 'TWD=X',
         'vix': '^VIX',
         'oil': 'BZ=F',
@@ -1500,7 +1554,18 @@ async function renderInfoView() {
         'futw': 'FTCRTWNT.FGI'
     };
 
-    const priceMap = await fetchHybridYahooQuotes(Object.values(symbols));
+    const [priceMap, wtxQuote] = await Promise.all([
+        fetchHybridYahooQuotes(Object.values(yahooSymbols)),
+        fetchYahooTwFutureQuote('WTX&')
+    ]);
+
+    const symbols = {
+        ...yahooSymbols,
+        'txf': 'WTX&'
+    };
+    if (wtxQuote) {
+        priceMap['WTX&'] = wtxQuote;
+    }
 
     for (const [id, sym] of Object.entries(symbols)) {
         const data = priceMap[sym];
