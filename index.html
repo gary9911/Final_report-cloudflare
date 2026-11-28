@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>高奢菁英 | 總資產指揮中心 V4.5</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#FDFCF8">
@@ -11,302 +11,40 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="資產中心">
     <link rel="apple-touch-icon" href="icons/icon-192x192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@400;600&display=swap">
     <link rel="stylesheet" href="css/all.min.css">
     <link rel="stylesheet" href="css/my-css.css">
-    <style>
-
-        /* V4.4 頂部導航優化 (7個分頁平鋪) */
-        .top-nav {
-            display: flex;
-            justify-content: space-around;
-            align-items: center;
-            padding: 0 4px;
-        }
-        .nav-item {
-            flex: 1;
-            min-width: 0;
-            padding: 10px 2px;
-            font-size: 11px;
-            gap: 3px;
-        }
-        .nav-item i {
-            font-size: 16px;
-        }
-        @media (max-width: 480px) {
-            .nav-item span {
-                font-size: 10px;
-            }
-            .nav-item i {
-                font-size: 14px;
-            }
-        }
-
-        /* V4.4 估值分頁專屬高奢菁英樣式 */
-        .valuation-item {
-            padding: 14px 12px;
-            border-bottom: 1px solid var(--border-light, #eee);
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            background: #fff;
-            border-radius: 10px;
-            margin-bottom: 10px;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
-            border: 1px solid rgba(0, 0, 0, 0.04);
-            transition: all 0.25s ease;
-        }
-        .valuation-item:hover {
-            box-shadow: 0 4px 12px rgba(44, 62, 80, 0.08);
-            border-color: rgba(197, 160, 89, 0.4);
-        }
-        .valuation-item:last-child {
-            margin-bottom: 0;
-        }
-        .valuation-header-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .valuation-stock-info {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .valuation-badge {
-            font-size: 10px;
-            font-weight: 700;
-            padding: 2px 6px;
-            border-radius: 4px;
-            letter-spacing: 0.5px;
-        }
-        .badge-tw {
-            background: rgba(197, 160, 89, 0.15);
-            color: #9E7D3B;
-            border: 1px solid rgba(197, 160, 89, 0.3);
-        }
-        .badge-us {
-            background: rgba(91, 141, 184, 0.15);
-            color: #35628A;
-            border: 1px solid rgba(91, 141, 184, 0.3);
-        }
-        .valuation-symbol {
-            font-family: 'Inter', sans-serif;
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--text-navy, #2C3E50);
-        }
-        .valuation-sub-text {
-            font-size: 12px;
-            color: var(--text-muted, #8A94A6);
-        }
-        .valuation-price-box {
-            text-align: right;
-        }
-        .valuation-price-label {
-            font-size: 10px;
-            color: var(--text-muted, #8A94A6);
-            display: block;
-        }
-        .valuation-current-price {
-            font-family: 'Inter', sans-serif;
-            font-size: 15px;
-            font-weight: 700;
-            color: var(--text-navy, #2C3E50);
-        }
-        .valuation-inputs-grid {
-            display: grid;
-            grid-template-columns: 140px 1fr;
-            gap: 12px;
-            align-items: start;
-        }
-        @media (max-width: 600px) {
-            .valuation-inputs-grid {
-                grid-template-columns: 1fr;
-                gap: 8px;
-            }
-        }
-        .valuation-input-wrapper {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-        .valuation-input-label {
-            font-size: 11px;
-            font-weight: 600;
-            color: var(--text-muted, #64748B);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .valuation-upside {
-            font-size: 11px;
-            font-weight: 700;
-            padding: 1px 6px;
-            border-radius: 4px;
-        }
-        .upside-up {
-            color: #2D6A4F;
-            background: rgba(84, 155, 123, 0.12);
-        }
-        .upside-down {
-            color: #B33939;
-            background: rgba(217, 107, 107, 0.12);
-        }
-        .upside-flat {
-            color: #8A94A6;
-            background: rgba(138, 148, 166, 0.12);
-        }
-        .valuation-input {
-            width: 100%;
-            padding: 9px 12px;
-            border: 1px solid var(--border-light, #E2E8F0);
-            border-radius: 8px;
-            background: #FAFAFA;
-            font-size: 13px;
-            color: #1A2436;
-            transition: all 0.2s ease;
-            box-sizing: border-box;
-            font-family: inherit;
-        }
-        .valuation-input:focus {
-            outline: none;
-            border-color: var(--accent-gold, #C5A059);
-            background: #FFF;
-            box-shadow: 0 0 0 3px rgba(197, 160, 89, 0.15);
-        }
-        .valuation-input::placeholder {
-            color: #A0AEC0;
-            font-size: 12px;
-        }
-        .valuation-meta-info {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 11px;
-            color: var(--text-muted, #8A94A6);
-            padding-top: 2px;
-        }
-
-        /* V4.2 資產配比與樣式優化 */
-        .allocation-tag {
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 4px;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
-        .tag-in-range { background: rgba(84, 155, 123, 0.15); color: #2D6A4F; }
-        .tag-need-buy { background: rgba(197, 160, 89, 0.15); color: #9E7D3B; }
-        .tag-need-trim { background: rgba(217, 107, 107, 0.15); color: #B33939; }
-        .tag-hard-cap { background: #B33939; color: #FFF; animation: pulse 1.5s infinite; }
-
-        .compare-bar-container {
-            margin: 15px 0 10px;
-        }
-        .compare-bar-label {
-            font-size: 11px;
-            color: var(--text-muted);
-            margin-bottom: 4px;
-            display: flex;
-            justify-content: space-between;
-        }
-        .stacked-bar-multi {
-            height: 18px;
-            border-radius: 6px;
-            overflow: hidden;
-            display: flex;
-            background: #EAE3D2;
-            box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
-        }
-        .bar-seg {
-            height: 100%;
-            transition: width 0.6s cubic-bezier(0.25, 1, 0.5, 1);
-            position: relative;
-        }
-        .bar-seg-core { background-color: #2C3E50; }
-        .bar-seg-growth { background-color: #5B8DB8; }
-        .bar-seg-alpha { background-color: #D96B6B; }
-        .bar-seg-cash { background-color: #C5A059; }
-
-        .bucket-card {
-            border-left: 4px solid var(--border-light);
-            transition: all 0.3s ease;
-        }
-        .bucket-card.bucket-core { border-left-color: #2C3E50; }
-        .bucket-card.bucket-growth { border-left-color: #5B8DB8; }
-        .bucket-card.bucket-alpha { border-left-color: #D96B6B; }
-        .bucket-card.bucket-cash { border-left-color: #C5A059; }
-
-        .alert-banner {
-            border-radius: 12px;
-            padding: 12px 16px;
-            margin-bottom: 15px;
-            font-size: 12px;
-            line-height: 1.5;
-            display: flex;
-            align-items: flex-start;
-            gap: 10px;
-        }
-        .alert-banner.alert-warning {
-            background: rgba(197, 160, 89, 0.12);
-            border: 1px solid rgba(197, 160, 89, 0.3);
-            color: #6A5328;
-        }
-        .alert-banner.alert-danger {
-            background: rgba(217, 107, 107, 0.12);
-            border: 1px solid rgba(217, 107, 107, 0.3);
-            color: #8C2525;
-        }
-        .alert-banner.alert-ok {
-            background: rgba(84, 155, 123, 0.12);
-            border: 1px solid rgba(84, 155, 123, 0.3);
-            color: #2D6A4F;
-        }
-
-        .bucket-sub-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 8px 0;
-            border-bottom: 1px dashed var(--border-light);
-            font-size: 13px;
-        }
-        .bucket-sub-item:last-child { border-bottom: none; }
-    </style>
 </head>
 
 <body>
-    <nav class="top-nav">
-        <div class="nav-item active" onclick="navTo('dashboard', this)">
-            <i class="fa-solid fa-house-chimney-window"></i><span>首頁</span>
-        </div>
-        <div class="nav-item" onclick="navTo('allocation', this)">
-            <i class="fa-solid fa-cubes-stacked"></i><span>配比</span>
-        </div>
-        <div class="nav-item" onclick="navTo('valuation', this)">
-            <i class="fa-solid fa-crosshairs"></i><span>估值</span>
-        </div>
-        <div class="nav-item" onclick="navTo('tracking', this)">
-            <i class="fa-solid fa-chart-area"></i><span>追蹤</span>
-        </div>
-        <div class="nav-item" onclick="navTo('history', this)">
-            <i class="fa-solid fa-chart-line"></i><span>績效</span>
-        </div>
-        <div class="nav-item" onclick="navTo('info', this)">
-            <i class="fa-solid fa-earth-asia"></i><span>資訊</span>
-        </div>
-        <div class="nav-item" onclick="navTo('transactions', this)">
-            <i class="fa-solid fa-pen-to-square"></i><span>編輯</span>
-        </div>
+    <nav class="top-nav" aria-label="主要分頁">
+        <button type="button" class="nav-item active" data-tab="dashboard" aria-current="page">
+            <i class="fa-solid fa-house-chimney-window" aria-hidden="true"></i><span>首頁</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="allocation">
+            <i class="fa-solid fa-cubes-stacked" aria-hidden="true"></i><span>配比</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="tracking">
+            <i class="fa-solid fa-chart-area" aria-hidden="true"></i><span>追蹤</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="history">
+            <i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>績效</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="info">
+            <i class="fa-solid fa-earth-asia" aria-hidden="true"></i><span>資訊</span>
+        </button>
+        <button type="button" class="nav-item" data-tab="transactions">
+            <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i><span>編輯</span>
+        </button>
     </nav>
 
     <div class="app-container">
 
-        <div class="global-refresh-btn" onclick="refreshData(true);">
-            <i class="fa-solid fa-arrow-rotate-right" id="syncBtn"></i>
-        </div>
+        <button type="button" class="global-refresh-btn" id="global-refresh-btn" aria-label="重新整理報價與資料">
+            <i class="fa-solid fa-arrow-rotate-right" id="syncBtn" aria-hidden="true"></i>
+        </button>
 
         <header class="hero-section">
             <div class="hero-title" id="hero-main-title">總資產淨值</div>
@@ -332,8 +70,8 @@
                     <div class="allocation-chart-container"><canvas id="allocationChart"></canvas></div>
                 </div>
 
-                <div class="card" id="card-tw" onclick="toggleCard('card-tw')">
-                    <div class="card-header">
+                <div class="card" id="card-tw">
+                    <button type="button" class="card-header card-toggle-btn" data-toggle-card="card-tw" aria-expanded="false" aria-controls="tw-list">
                         <div class="card-title-group">
                             <h2 class="card-title">台股資產</h2>
                             <span class="card-subtitle">總成本 <span class="num" id="tw-cost">0</span></span>
@@ -342,13 +80,13 @@
                             <div class="card-value num" id="tw-net">0</div>
                             <div class="card-roi num color-up" id="tw-roi">+0.00%</div>
                         </div>
-                    </div>
+                    </button>
                     <div class="list-container" id="tw-list"></div>
                     <div class="card-footer-time" id="tw-update-time">來源報價：連線中...</div>
                 </div>
 
-                <div class="card" id="card-us" onclick="toggleCard('card-us')">
-                    <div class="card-header">
+                <div class="card" id="card-us">
+                    <button type="button" class="card-header card-toggle-btn" data-toggle-card="card-us" aria-expanded="false" aria-controls="us-list">
                         <div class="card-title-group">
                             <h2 class="card-title">美股資產</h2>
                             <span class="card-subtitle">總成本 <span class="num" id="us-cost">0</span></span>
@@ -357,7 +95,7 @@
                             <div class="card-value num" id="us-net">0</div>
                             <div class="card-roi num color-up" id="us-roi">+0.00%</div>
                         </div>
-                    </div>
+                    </button>
                     <div class="list-container" id="us-list"></div>
                     <div class="card-footer-time" id="us-update-time">來源報價：連線中...</div>
                 </div>
@@ -371,10 +109,9 @@
                         <div class="text-right">
                             <div class="card-value num" id="cash-total">0</div>
                             <div style="margin-top: 4px;">
-                                <button class="hero-btn mb-0"
-                                    style="padding: 2px 8px; font-size: 11px; min-height: auto;"
-                                    onclick="const newVal = prompt('請輸入新的現金總額 (TWD):', appData.cash); if(newVal !== null && newVal !== '') { $('edit-cash-input').value = newVal; saveCash(); }">
-                                    <i class="fa-solid fa-pen-to-square"></i> 手動更新
+                                <button type="button" class="hero-btn mb-0" id="btn-manual-cash"
+                                    style="padding: 2px 8px; font-size: 11px; min-height: auto;">
+                                    <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> 手動更新
                                 </button>
                             </div>
                         </div>
@@ -440,43 +177,6 @@
                 <div id="bucket-cards-list"></div>
             </div>
 
-
-            <!-- 新增：估值 (Valuation) -->
-            <div id="valuation-content" class="hide">
-                <div class="card cursor-default">
-                    <div class="card-header pb-12 align-center">
-                        <div class="card-title-group">
-                            <h2 class="card-title">標的估值與目標價管理</h2>
-                            <span class="card-subtitle">AI自動更新法人目標價與理由，即時數據同步</span>
-                        </div>
-                        <div style="display: flex; gap: 8px; align-items: center;">
-                            <input type="text" id="valuation-search-input" placeholder="🔍 搜尋標的..." 
-                                oninput="filterValuations(this.value)"
-                                style="padding: 6px 12px; font-size: 12px; border: 1px solid var(--border-light, #E2E8F0); border-radius: 6px; background: #fff; width: 130px; font-family: inherit;">
-                        </div>
-                    </div>
-
-                    <div style="display: flex; gap: 10px; margin-bottom: 15px; font-size: 12px;">
-                        <div style="background: rgba(44, 62, 80, 0.05); padding: 8px 12px; border-radius: 6px; flex: 1;">
-                            <span class="color-muted">持股標的總數：</span>
-                            <strong id="val-total-count" class="num" style="color: var(--text-navy, #2C3E50);">0</strong> 檔
-                        </div>
-                        <div style="background: rgba(197, 160, 89, 0.1); padding: 8px 12px; border-radius: 6px; flex: 1;">
-                            <span class="color-muted">已設定目標價：</span>
-                            <strong id="val-set-count" class="num" style="color: #9E7D3B;">0</strong> 檔
-                        </div>
-                    </div>
-
-                    <div id="valuation-list-container">
-                        <div class="empty-state">標的資料載入中...</div>
-                    </div>
-                </div>
-
-                <button class="save-to-cloud-btn" id="btn-save-valuations" onclick="saveValuations()">
-                    <i class="fa-solid fa-cloud-arrow-up"></i> 修改完成
-                </button>
-            </div>
-
             <!-- 3. 追蹤 (Tracking) -->
             <div id="tracking-content" class="hide">
                 <div class="card mt-10">
@@ -485,8 +185,7 @@
                             <h2 class="card-title">總資產趨勢</h2>
                             <span class="card-subtitle">對齊起始點 006208 / SPY 基準線</span>
                         </div>
-                        <button class="hero-btn active-hero mb-0" style="padding:8px 14px;" id="saveNwBtn"
-                            onclick="saveCurrentNetWorth()">💾 紀錄現值</button>
+                        <button type="button" class="hero-btn active-hero mb-0" style="padding:8px 14px;" id="saveNwBtn">💾 紀錄現值</button>
                     </div>
                     <div class="chart-container" id="nw-box"><canvas id="netWorthChart"></canvas></div>
                 </div>
@@ -529,11 +228,11 @@
             <!-- 4. 績效 (History) 【新增5日(%)按鈕 · 欄位順序優化】 -->
             <div id="history-content" class="hide">
                 <div class="history-controls">
-                    <button class="hero-btn" onclick="setHeroMode('d1Pct', this)">日漲跌%</button>
-                    <button class="hero-btn" onclick="setHeroMode('d5Pct', this)">5日(%)</button>
-                    <button class="hero-btn" onclick="setHeroMode('d22Pct', this)">22日(%)</button>
-                    <button class="hero-btn" onclick="setHeroMode('totalPct', this)">個人累計損益%</button>
-                    <button class="hero-btn dark-btn active-hero" onclick="setHeroMode('default', this)">預設</button>
+                    <button type="button" class="hero-btn" data-hero-mode="d1Pct">日漲跌%</button>
+                    <button type="button" class="hero-btn" data-hero-mode="d5Pct">5日(%)</button>
+                    <button type="button" class="hero-btn" data-hero-mode="d22Pct">22日(%)</button>
+                    <button type="button" class="hero-btn" data-hero-mode="totalPct">個人累計損益%</button>
+                    <button type="button" class="hero-btn dark-btn active-hero" data-hero-mode="default">預設</button>
                 </div>
                 <div class="card">
                     <div class="card-header cursor-default pb-8">
@@ -641,10 +340,10 @@
                     </div>
 
                     <div class="edit-item" style="background: rgba(197, 160, 89, 0.05); border-bottom: 1px solid #eee; padding-bottom: 15px; margin-bottom: 15px;">
-                        <div class="edit-symbol" style="color: #C5A059;"><i class="fa-solid fa-sack-dollar"></i></div>
+                        <div class="edit-symbol" style="color: #C5A059;"><i class="fa-solid fa-sack-dollar" aria-hidden="true"></i></div>
                         <div class="edit-inputs">
                             <div class="edit-input-wrapper">
-                                <span class="edit-label">現金資產 (TWD)</span>
+                                <label class="edit-label" for="edit-page-cash-input">現金資產 (TWD)</label>
                                 <input type="number" id="edit-page-cash-input" class="edit-input" value="0">
                             </div>
                         </div>
@@ -656,29 +355,66 @@
                     </div>
 
                     <div class="edit-item" style="border-top: 1px solid #eee; padding-top: 15px; margin-top: 10px;">
-                        <div class="edit-symbol"><i class="fa-solid fa-plus"></i></div>
+                        <div class="edit-symbol"><i class="fa-solid fa-plus" aria-hidden="true"></i></div>
                         <div class="edit-inputs">
                             <div class="edit-input-wrapper">
-                                <span class="edit-label">新標的代號 (例如: 2330.TW 或 AAPL.US)</span>
+                                <label class="edit-label" for="new-holding-symbol">新標的代號 (例如: 2330.TW 或 AAPL.US)</label>
                                 <input type="text" id="new-holding-symbol" class="edit-input" placeholder="例如: 2330.TW 或 AAPL.US">
                             </div>
                         </div>
-                        <button class="btn-cash-update" onclick="addHolding()">加入</button>
+                        <button type="button" class="btn-cash-update" id="btn-add-holding">加入</button>
                     </div>
                 </div>
 
-                <button class="save-to-cloud-btn" id="save-holdings-btn" onclick="saveHoldings()">
-                    <i class="fa-solid fa-cloud-arrow-up"></i> 儲存所有變更至雲端
+                <button type="button" class="save-to-cloud-btn" id="save-holdings-btn">
+                    <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> 儲存所有變更至雲端
                 </button>
             </div>
         </main>
 
-        <div class="footer" id="last-update">資料載入中...</div>
-        <div id="toast" class="toast">更新成功</div>
+        <footer class="footer" id="last-update">資料載入中...</footer>
+        <div id="toast" class="toast" role="status" aria-live="polite">更新成功</div>
     </div>
 
-    <script src="js/chart.js"></script>
-    <script src="js/main.js"></script>
+    <!-- 原生 Modal Dialog：手動更新現金 -->
+    <dialog id="cash-dialog" class="app-dialog" aria-labelledby="cash-dialog-title" closedby="any">
+        <div class="app-dialog-header">
+            <h1 id="cash-dialog-title" class="app-dialog-title">更新現金資產</h1>
+            <button type="button" class="app-dialog-close" data-close-dialog="cash-dialog" aria-label="關閉視窗">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <form method="dialog" class="app-dialog-form">
+            <div class="app-dialog-field">
+                <label for="dialog-cash-input" class="app-dialog-label">新的現金總額 (TWD)</label>
+                <input type="number" id="dialog-cash-input" class="app-dialog-input num" step="any" min="0" required autofocus>
+            </div>
+            <div class="app-dialog-actions">
+                <button type="submit" value="cancel" formnovalidate class="app-dialog-btn app-dialog-btn-cancel">取消</button>
+                <button type="submit" value="confirm" class="app-dialog-btn app-dialog-btn-primary">確認更新</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- 原生 Modal Dialog：確認移除持股 -->
+    <dialog id="confirm-dialog" class="app-dialog" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-desc" closedby="any">
+        <div class="app-dialog-header">
+            <h1 id="confirm-dialog-title" class="app-dialog-title">移除持股確認</h1>
+            <button type="button" class="app-dialog-close" data-close-dialog="confirm-dialog" aria-label="關閉視窗">
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        <p id="confirm-dialog-desc" class="app-dialog-desc"></p>
+        <form method="dialog" class="app-dialog-form">
+            <div class="app-dialog-actions">
+                <button type="submit" value="cancel" autofocus class="app-dialog-btn app-dialog-btn-cancel">取消</button>
+                <button type="submit" value="confirm" class="app-dialog-btn app-dialog-btn-danger">確定移除</button>
+            </div>
+        </form>
+    </dialog>
+
+    <script defer src="js/chart.js"></script>
+    <script defer src="js/main.js"></script>
 </body>
 
 </html>

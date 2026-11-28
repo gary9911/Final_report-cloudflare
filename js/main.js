@@ -78,7 +78,6 @@ const appData = {
     history: [],
     netWorthHistory: [],
     transactions: [],
-    valuations: {},
     totals: { grandNet: 0, grandCost: 0, stockNet: 0, stockCost: 0, twNet: 0, usNet: 0, todayProfit: 0 },
     marketTime: { tw: null, us: null },
     benchmarkData: null
@@ -156,13 +155,6 @@ async function loadFromCloudflareKV() {
         appData.cash = Number(data.cash) || 0;
         appData.netWorthHistory = data.netWorthHistory || [];
         appData.transactions = data.transactions || [];
-        appData.valuations = data.valuations || {};
-        try {
-            const localVal = localStorage.getItem('wealth_valuations');
-            if (localVal && Object.keys(appData.valuations).length === 0) {
-                appData.valuations = JSON.parse(localVal);
-            }
-        } catch(e) {}
 
         if (data.holdings) {
             data.holdings.forEach(h => {
@@ -195,8 +187,7 @@ async function saveToCloud() {
         holdings: [
             ...appData.twStocks.map(s => ({ market: 'TW', symbol: s.symbol, shares: s.shares, costPrice: s.costPrice })),
             ...appData.usStocks.map(s => ({ market: 'US', symbol: s.symbol, shares: s.shares, costPrice: s.costPrice }))
-        ],
-        valuations: appData.valuations || {}
+        ]
     };
 
     try {
@@ -328,7 +319,6 @@ async function fetchPricesAndRender(forceRefresh = false) {
 
     renderApp();
     if (currentTab === 'allocation') renderAllocationView();
-    if (currentTab === 'valuation') renderValuationView();
     if (currentTab === 'tracking') renderTrackingChart();
     if (currentTab === 'transactions') renderEditHoldingsView();
 }
@@ -440,12 +430,9 @@ function updateHeroBanner(v) {
     const isTracking = (v === 'tracking');
     const isHistory = (v === 'history');
     const isAlloc = (v === 'allocation');
-    const isValuation = (v === 'valuation');
 
     if ($('hero-main-title')) {
-        if (isValuation) {
-            $('hero-main-title').innerText = '股票估值與目標管理';
-        } else if (isAlloc) {
+        if (isAlloc) {
             $('hero-main-title').innerText = '資產總覽與配比';
         } else if (isSt) {
             $('hero-main-title').innerText = '股票資產總淨值';
@@ -460,16 +447,7 @@ function updateHeroBanner(v) {
     const subInfo = document.querySelector('.hero-sub-info');
     if (!subInfo) return;
 
-    if (isValuation) {
-        const totalCount = appData.twStocks.length + appData.usStocks.length;
-        const valKeys = Object.keys(appData.valuations || {});
-        const setValCount = valKeys.filter(k => appData.valuations[k] && appData.valuations[k].targetPrice > 0).length;
-        subInfo.innerHTML = `
-            <div><span style="color: #2C3E50; font-weight: 600;">追蹤標的</span><strong class="num" style="color: var(--text-navy);">${totalCount} 檔</strong></div>
-            <div><span style="color: #5B8DB8; font-weight: 600;">已設目標</span><strong class="num" style="color: #C5A059;">${setValCount} 檔</strong></div>
-            <div><span style="color: #549B7B; font-weight: 600;">匯率 USD/TWD</span><strong class="num" style="color: var(--text-navy);">${(appData.settings.usdToTwd || 31.5).toFixed(2)}</strong></div>
-        `;
-    } else if (isTracking || isAlloc) {
+    if (isTracking || isAlloc) {
         subInfo.innerHTML = `
             <div><span style="color: #2C3E50; font-weight: 600;">台股部位</span><strong class="num" style="color: var(--text-navy);">${fmtM(appData.totals.twNet)}</strong></div>
             <div><span style="color: #5B8DB8; font-weight: 600;">美股部位</span><strong class="num" style="color: var(--text-navy);">${fmtM(appData.totals.usNet)}</strong></div>
@@ -502,13 +480,19 @@ function updateHeroBanner(v) {
     }
 }
 
-function navTo(target, el) {
+function applyTabSwitch(target, el) {
     currentTab = target;
 
-    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
-    el.classList.add('active');
+    document.querySelectorAll('.nav-item').forEach(n => {
+        n.classList.remove('active');
+        n.removeAttribute('aria-current');
+    });
+    if (el) {
+        el.classList.add('active');
+        el.setAttribute('aria-current', 'page');
+    }
 
-    ['dashboard', 'allocation', 'valuation', 'tracking', 'history', 'info', 'transactions'].forEach(t => {
+    ['dashboard', 'allocation', 'tracking', 'history', 'info', 'transactions'].forEach(t => {
         const contentDiv = $(t + '-content');
         if (contentDiv) {
             contentDiv.classList[target === t ? 'remove' : 'add']('hide');
@@ -527,16 +511,37 @@ function navTo(target, el) {
 
     if (target === 'dashboard') renderAllocationChart();
     else if (target === 'allocation') renderAllocationView();
-    else if (target === 'valuation') renderValuationView();
     else if (target === 'history' && !isHistoryLoaded && (appData.twStocks.length > 0 || appData.usStocks.length > 0)) loadHistoryData();
     else if (target === 'tracking') renderTrackingChart();
     else if (target === 'transactions') renderEditHoldingsView();
     else if (target === 'info') renderInfoView();
 }
 
+function navTo(target, el) {
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!document.startViewTransition || prefersReducedMotion || currentTab === target) {
+        applyTabSwitch(target, el);
+        return;
+    }
+
+    const transition = document.startViewTransition(() => {
+        applyTabSwitch(target, el);
+    });
+    transition.finished.catch(() => {});
+}
+
 function toggleCard(id) {
     const el = $(id);
-    if (el) el.classList.toggle('expanded');
+    if (!el) return;
+    const isExpanded = el.classList.toggle('expanded');
+    const toggleBtn = el.querySelector('.card-toggle-btn');
+    if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', String(isExpanded));
+    }
+    const listContainer = el.querySelector('.list-container');
+    if (listContainer) {
+        listContainer.inert = !isExpanded;
+    }
 }
 
 function animateVal(id, end) {
@@ -1314,8 +1319,8 @@ function renderAllocationView() {
             }).join('');
 
         return `
-            <div class="card bucket-card bucket-${k}" id="card-bucket-${k}" onclick="toggleCard('card-bucket-${k}')">
-                <div class="card-header cursor-pointer">
+            <div class="card bucket-card bucket-${k}" id="card-bucket-${k}">
+                <button type="button" class="card-header card-toggle-btn cursor-pointer" data-toggle-card="card-bucket-${k}" aria-expanded="false" aria-controls="bucket-list-${k}">
                     <div class="card-title-group">
                         <div style="display:flex; align-items:center; gap:8px;">
                             <h2 class="card-title" style="margin-bottom:0;">${b.name}</h2>
@@ -1327,16 +1332,16 @@ function renderAllocationView() {
                         <div class="card-value num">NT$ ${fmtM(b.totalTwd)}</div>
                         <div class="card-roi num font-bold" style="color: ${b.color};">${b.pct.toFixed(1)}%</div>
                     </div>
-                </div>
+                </button>
 
-                <div class="list-container" style="padding-top: 10px;">
+                <div class="list-container" id="bucket-list-${k}" inert>
                     <div style="font-size:11px; color:var(--text-muted); margin-bottom:8px; border-bottom:1px solid var(--border-light); padding-bottom:4px;">
                         包含標的與子分類明細：
                     </div>
                     ${holdingsRows}
                 </div>
 
-                <div class="card-toggle-icon"><i class="fa-solid fa-chevron-down"></i></div>
+                <div class="card-toggle-icon" aria-hidden="true"><i class="fa-solid fa-chevron-down"></i></div>
             </div>
         `;
     }).join('');
@@ -1360,26 +1365,28 @@ function renderEditHoldingsView() {
         return;
     }
 
-    container.innerHTML = allHoldings.map(holding => {
+    container.innerHTML = allHoldings.map((holding, idx) => {
         const symbolWithMarket = `${holding.symbol}.${holding.market}`;
         const marketLabel = holding.market === 'TW'
             ? `<span style="color: #C5A059; font-size: 0.65em; font-weight: 600;">台股</span>`
             : `<span style="color: #D96B6B; font-size: 0.65em; font-weight: 600;">美股</span>`;
+        const sharesId = `edit-shares-${idx}`;
+        const costId = `edit-cost-${idx}`;
 
         return `
         <div class="edit-item" data-symbol="${symbolWithMarket}">
             <div class="edit-symbol" style="line-height: 1.3;">${marketLabel}<br>${holding.symbol}</div>
             <div class="edit-inputs">
                 <div class="edit-input-wrapper">
-                    <span class="edit-label">持有股數</span>
-                    <input type="number" class="edit-input shares-input" value="${holding.shares}">
+                    <label class="edit-label" for="${sharesId}">持有股數</label>
+                    <input type="number" id="${sharesId}" class="edit-input shares-input" value="${holding.shares}">
                 </div>
                 <div class="edit-input-wrapper">
-                    <span class="edit-label">平均成本</span>
-                    <input type="number" step="any" class="edit-input cost-input" value="${holding.costPrice.toFixed(4)}">
+                    <label class="edit-label" for="${costId}">平均成本</label>
+                    <input type="number" id="${costId}" step="any" class="edit-input cost-input" value="${holding.costPrice.toFixed(4)}">
                 </div>
             </div>
-            <button class="btn-remove-stock" onclick="removeHolding(this)"><i class="fa-solid fa-trash-can"></i></button>
+            <button type="button" class="btn-remove-stock" aria-label="移除 ${holding.symbol}"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
         </div>
         `;
     }).join('');
@@ -1422,12 +1429,16 @@ function addHolding() {
     symbolInput.value = '';
 }
 
-function removeHolding(buttonElement) {
+async function removeHolding(buttonElement) {
     const itemElement = buttonElement.closest('.edit-item');
     if (!itemElement) return;
 
     const fullSymbol = itemElement.getAttribute('data-symbol');
-    if (!confirm(`確定要從編輯列表中移除 ${fullSymbol} 嗎？\n此操作需點擊下方儲存按鈕才會同步至雲端。`)) {
+    const confirmed = await openConfirmDialog(
+        '移除持股確認',
+        `確定要從編輯列表中移除 ${fullSymbol} 嗎？\n此操作需點擊下方儲存按鈕才會同步至雲端。`
+    );
+    if (!confirmed) {
         return;
     }
 
@@ -1689,231 +1700,137 @@ async function fetchBenchmarkData() {
     }
 }
 
-async function saveCash() {
-    const val = parseFloat($('edit-cash-input')?.value);
-    if (!isNaN(val)) {
-        appData.cash = val;
-        renderApp();
-        try {
-            await saveToCloud();
-            showToast('💰 現金已同步至雲端');
-        } catch (e) {
-            showToast('❌ 雲端儲存失敗');
-        }
-    }
-}
-
-window.onload = () => refreshData(false);
-
-// 🌟 8. 【估值】標的目標價與評估理由管理
-function getHoldingSubtitle(symbol) {
-    const symUpper = (symbol || '').toUpperCase();
-    for (const b of Object.values(FOUR_BUCKETS)) {
-        if (b.symbols) {
-            for (const [k, v] of Object.entries(b.symbols)) {
-                if (k.toUpperCase() === symUpper) return v.sub;
-            }
-        }
-    }
-    return '';
-}
-
-function cacheCurrentValuationInputs() {
-    const container = $('valuation-list-container');
-    if (!container) return;
-    const items = container.querySelectorAll('.valuation-item');
-    items.forEach(el => {
-        const symbol = el.getAttribute('data-symbol');
-        const market = el.getAttribute('data-market');
-        const targetInput = el.querySelector('.valuation-target-price');
-        const reasonInput = el.querySelector('.valuation-reason');
-        if (!symbol || !targetInput || !reasonInput) return;
-
-        const targetPriceVal = targetInput.value !== '' ? parseFloat(targetInput.value) : null;
-        const reasonVal = reasonInput.value.trim();
-
-        if (targetPriceVal !== null || reasonVal !== '') {
-            if (!appData.valuations[symbol]) {
-                appData.valuations[symbol] = {
-                    targetPrice: targetPriceVal,
-                    reason: reasonVal,
-                    market: market,
-                    updatedAt: new Date().toISOString()
-                };
-            } else {
-                appData.valuations[symbol].targetPrice = targetPriceVal;
-                appData.valuations[symbol].reason = reasonVal;
-                appData.valuations[symbol].market = market;
-            }
-        }
-    });
-}
-
-function updateValuationUpside(symbol, currentPrice) {
-    const itemEl = document.querySelector(`.valuation-item[data-symbol="${symbol}"]`);
-    if (!itemEl) return;
-    const targetInput = itemEl.querySelector('.valuation-target-price');
-    const upsideEl = itemEl.querySelector('.valuation-upside');
-    if (!targetInput || !upsideEl) return;
-
-    const targetVal = parseFloat(targetInput.value);
-    if (isNaN(targetVal) || targetVal <= 0 || !currentPrice || currentPrice <= 0) {
-        upsideEl.innerText = '--';
-        upsideEl.className = 'valuation-upside upside-flat';
+async function saveCash(newVal) {
+    const rawVal = newVal !== undefined ? newVal : $('edit-page-cash-input')?.value;
+    const val = parseFloat(rawVal);
+    if (isNaN(val) || val < 0) {
+        showToast('⚠️ 請輸入有效的現金金額');
         return;
     }
-
-    const upsidePct = ((targetVal - currentPrice) / currentPrice) * 100;
-    const sign = upsidePct > 0 ? '+' : '';
-    upsideEl.innerText = `${sign}${upsidePct.toFixed(1)}%`;
-    if (upsidePct > 0) {
-        upsideEl.className = 'valuation-upside upside-up';
-    } else if (upsidePct < 0) {
-        upsideEl.className = 'valuation-upside upside-down';
-    } else {
-        upsideEl.className = 'valuation-upside upside-flat';
-    }
-}
-
-function filterValuations(keyword) {
-    const q = (keyword || '').trim().toLowerCase();
-    const items = document.querySelectorAll('#valuation-list-container .valuation-item');
-    items.forEach(el => {
-        const symbol = (el.getAttribute('data-symbol') || '').toLowerCase();
-        const sub = (el.getAttribute('data-sub') || '').toLowerCase();
-        if (!q || symbol.includes(q) || sub.includes(q)) {
-            el.style.display = 'flex';
-        } else {
-            el.style.display = 'none';
-        }
-    });
-}
-
-function renderValuationView() {
-    cacheCurrentValuationInputs();
-
-    const container = $('valuation-list-container');
-    if (!container) return;
-
-    const allStocks = [
-        ...appData.twStocks.map(s => ({ ...s, market: 'TW' })),
-        ...appData.usStocks.map(s => ({ ...s, market: 'US' }))
-    ];
-
-    const totalCountEl = $('val-total-count');
-    const setCountEl = $('val-set-count');
-    if (totalCountEl) totalCountEl.innerText = allStocks.length;
-
-    let setCount = 0;
-    allStocks.forEach(s => {
-        const rec = appData.valuations && appData.valuations[s.symbol];
-        if (rec && rec.targetPrice && rec.targetPrice > 0) setCount++;
-    });
-    if (setCountEl) setCountEl.innerText = setCount;
-
-    if (allStocks.length === 0) {
-        container.innerHTML = '<div class="empty-state" style="padding: 20px 15px;">目前無持股標的，請至「編輯」頁面新增標的。</div>';
-        return;
-    }
-
-    container.innerHTML = allStocks.map(s => {
-        const isUS = s.market === 'US';
-        const curPrice = s.currentPrice || 0;
-        const curPriceStr = s.isError ? '連線中...' : (isUS ? '$ ' : 'NT$ ') + (curPrice ? curPrice.toFixed(2) : '--');
-        const subDesc = getHoldingSubtitle(s.symbol);
-
-        const savedVal = (appData.valuations && appData.valuations[s.symbol]) || {};
-        const targetVal = savedVal.targetPrice !== undefined && savedVal.targetPrice !== null ? savedVal.targetPrice : '';
-        const reasonVal = savedVal.reason || '';
-        const updatedTimeStr = savedVal.updatedAt ? fmtTime(new Date(savedVal.updatedAt).getTime()) : '';
-
-        let upsideText = '--';
-        let upsideClass = 'upside-flat';
-        if (targetVal !== '' && curPrice > 0) {
-            const upPct = ((parseFloat(targetVal) - curPrice) / curPrice) * 100;
-            const sign = upPct > 0 ? '+' : '';
-            upsideText = `${sign}${upPct.toFixed(1)}%`;
-            upsideClass = upPct > 0 ? 'upside-up' : (upPct < 0 ? 'upside-down' : 'upside-flat');
-        }
-
-        const badgeClass = isUS ? 'badge-us' : 'badge-tw';
-        const badgeText = isUS ? '美股' : '台股';
-
-        return `
-            <div class="valuation-item" data-symbol="${s.symbol}" data-market="${s.market}" data-sub="${subDesc}">
-                <div class="valuation-header-row">
-                    <div class="valuation-stock-info">
-                        <span class="valuation-badge ${badgeClass}">${badgeText}</span>
-                        <span class="valuation-symbol">${s.symbol}</span>
-                    </div>
-                    <div class="valuation-price-box">
-                        <span class="valuation-price-label">最新成交價</span>
-                        <span class="valuation-current-price num ${s.isError ? 'color-down' : ''}">${curPriceStr}</span>
-                    </div>
-                </div>
-
-                <div class="valuation-inputs-grid">
-                    <div class="valuation-input-wrapper">
-                        <div class="valuation-input-label">
-                            <span>目標價</span>
-                            <span class="valuation-upside ${upsideClass}">${upsideText}</span>
-                        </div>
-                        <input type="number" step="any" class="valuation-input valuation-target-price"
-                            placeholder="輸入目標價"
-                            value="${targetVal !== '' ? targetVal : ''}"
-                            oninput="updateValuationUpside('${s.symbol}', ${curPrice})">
-                    </div>
-
-                    <div class="valuation-input-wrapper">
-                        <div class="valuation-input-label">
-                            <span>評估理由 / 投資備忘</span>
-                            ${updatedTimeStr ? `<span style="font-size:10px; color:#A0AEC0;">更新：${updatedTimeStr}</span>` : '<span></span>'}
-                        </div>
-                        <input type="text" class="valuation-input valuation-reason"
-                            placeholder="填寫目標價推算邏輯、產業催化劑或停損利標準..."
-                            value="${escapeHtml(reasonVal)}">
-                    </div>
-                </div>
-            </div>
-        `;
-    }).join('');
-
-    const searchInput = $('valuation-search-input');
-    if (searchInput && searchInput.value) {
-        filterValuations(searchInput.value);
-    }
-}
-
-function escapeHtml(str) {
-    if (!str) return '';
-    return str.replace(/&/g, '&amp;')
-              .replace(/"/g, '&quot;')
-              .replace(/'/g, '&#39;')
-              .replace(/</g, '&lt;')
-              .replace(/>/g, '&gt;');
-}
-
-async function saveValuations() {
-    cacheCurrentValuationInputs();
-
-    const saveBtn = $('btn-save-valuations');
-    if (saveBtn) {
-        saveBtn.disabled = true;
-        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 儲存至雲端中...';
-    }
-
+    appData.cash = val;
+    const editPageCash = $('edit-page-cash-input');
+    if (editPageCash) editPageCash.value = val;
+    renderApp();
     try {
-        localStorage.setItem('wealth_valuations', JSON.stringify(appData.valuations));
         await saveToCloud();
-        showToast('🎯 估值與目標價已同步至雲端！');
-        renderValuationView();
-        updateHeroBanner(currentTab);
+        showToast('💰 現金已同步至雲端');
     } catch (e) {
-        showToast(`❌ 估值儲存失敗: ${e.message || e}`);
-    } finally {
-        if (saveBtn) {
-            saveBtn.disabled = false;
-            saveBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> 修改完成';
-        }
+        showToast('❌ 雲端儲存失敗');
     }
 }
+
+// 原生 <dialog> 工具函式（含 Safari 點擊外部關閉降級與 returnValue 重設）
+function setupDialogBackdropFallback() {
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+    const isOutside = (e, dialog) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    document.querySelectorAll('dialog[closedby="any"]').forEach(dialog => {
+        let pressedOutside = false;
+        dialog.addEventListener('pointerdown', (e) => {
+            pressedOutside = isOutside(e, dialog);
+        });
+        dialog.addEventListener('pointerup', (e) => {
+            if (pressedOutside && isOutside(e, dialog)) {
+                dialog.close('cancel');
+            }
+        });
+    });
+}
+
+function openCashDialog() {
+    const dialog = $('cash-dialog');
+    const input = $('dialog-cash-input');
+    if (!dialog || !input) return;
+
+    input.value = appData.cash;
+    dialog.returnValue = '';
+    dialog.showModal();
+    input.select();
+}
+
+function openConfirmDialog(title, message) {
+    return new Promise((resolve) => {
+        const dialog = $('confirm-dialog');
+        const titleEl = $('confirm-dialog-title');
+        const descEl = $('confirm-dialog-desc');
+        if (!dialog || !descEl) {
+            resolve(false);
+            return;
+        }
+        if (titleEl) titleEl.textContent = title;
+        descEl.textContent = message;
+        dialog.returnValue = '';
+
+        const onClose = () => {
+            const result = dialog.returnValue;
+            dialog.returnValue = '';
+            resolve(result === 'confirm');
+        };
+        dialog.addEventListener('close', onClose, { once: true });
+        dialog.showModal();
+    });
+}
+
+function initEventListeners() {
+    setupDialogBackdropFallback();
+
+    // 初始化收合清單為 inert，避免隱藏狀態被鍵盤 Tab 聚焦
+    document.querySelectorAll('.card:not(.expanded) .list-container').forEach(el => {
+        el.inert = true;
+    });
+
+    document.querySelectorAll('[data-close-dialog]').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const dlg = $(btn.dataset.closeDialog);
+            if (dlg && dlg.open) dlg.close('cancel');
+        });
+    });
+
+    $('cash-dialog')?.addEventListener('close', () => {
+        const dialog = $('cash-dialog');
+        const result = dialog.returnValue;
+        dialog.returnValue = '';
+        if (result === 'confirm') {
+            const val = $('dialog-cash-input')?.value;
+            if (val !== undefined && val !== '') {
+                saveCash(val);
+            }
+        }
+    });
+
+    document.querySelectorAll('.nav-item[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => navTo(btn.dataset.tab, btn));
+    });
+
+    $('global-refresh-btn')?.addEventListener('click', () => refreshData(true));
+
+    $('btn-manual-cash')?.addEventListener('click', () => openCashDialog());
+    $('saveNwBtn')?.addEventListener('click', () => saveCurrentNetWorth());
+
+    document.querySelectorAll('.history-controls .hero-btn[data-hero-mode]').forEach(btn => {
+        btn.addEventListener('click', () => setHeroMode(btn.dataset.heroMode, btn));
+    });
+
+    $('btn-add-holding')?.addEventListener('click', () => addHolding());
+    $('save-holdings-btn')?.addEventListener('click', () => saveHoldings());
+
+    document.addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('[data-toggle-card]');
+        if (toggleBtn) {
+            toggleCard(toggleBtn.dataset.toggleCard);
+            return;
+        }
+        const removeBtn = e.target.closest('#edit-holdings-list .btn-remove-stock');
+        if (removeBtn) {
+            removeHolding(removeBtn);
+        }
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    try { localStorage.removeItem('wealth_valuations'); } catch (e) {}
+    initEventListeners();
+    refreshData(false);
+});
