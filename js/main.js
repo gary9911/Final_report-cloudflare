@@ -49,6 +49,7 @@ const FOUR_BUCKETS = {
         symbols: {
             'GOOG': { sub: '美國科技巨頭', market: 'US' },
             'TSLA': { sub: '電動車巨頭', market: 'US' },
+            'NET': { sub: '雲端資安', market: 'US' },
             'SPCX': { sub: '主動策略', market: 'US' },
             '2881': { sub: '台灣金融股龍頭', market: 'TW' },
             '00947': { sub: '台灣IC設計', market: 'TW' }
